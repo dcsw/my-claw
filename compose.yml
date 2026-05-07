@@ -1,0 +1,32 @@
+volumes:
+  workspace:
+
+services:
+  nemoclaw:
+    # Using the Docker Hub hosted version to avoid GHCR permission issues
+    # image: browseruse/browser-use:latest
+    build:
+      context: ./
+      dockerfile: Dockerfile.nemoclaw
+    container_name: nemoclaw_sandbox
+    shm_size: "2gb"
+    ports:
+      - "6080:6080"   # noVNC Web Interface
+    environment:
+      - OPENROUTER_API_KEY=${OPENROUTER_API_KEY}
+      - TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN}
+      - TELEGRAM_ALLOWED_IDS=${TELEGRAM_USER_ID}
+      - CHROME_PATH=/usr/bin/google-chrome
+      - SCREEN_WIDTH=1280
+      - SCREEN_HEIGHT=720
+      - ANONYMIZED_TELEMETRY=false
+      - DISPLAY=:1
+    tty: true
+    stdin_open: true
+    user: "1000:1000"  # Hardcode the UID/GID of the 'ubuntu' user
+    volumes:
+      - workspace:/app/workspace
+      - ./config/config.json:/home/ubuntu/.nemoclaw/config.json
+      - /var/run/docker.sock:/var/run/docker.sock
+    restart: unless-stopped
+    # command: tail -f /dev/null

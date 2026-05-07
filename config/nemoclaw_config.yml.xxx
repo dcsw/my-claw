@@ -1,0 +1,45 @@
+# Model Routing Configuration
+provider:
+  # name: "openrouter"
+  # base_url: "https://openrouter.ai/api/v1"
+  # api_key: "${OPENROUTER_API_KEY}"
+  name: "nvidia"
+  base_url: "https://integrate.api.nvidia.com/v1"
+  api_key: "S{NVIDIA_API_KEY}"
+
+model_routing:
+  # Change this to match your desired model exactly
+  default: "nvidia/llama-3.1-nemotron-70b-instruct" 
+  # fallback: "google/gemini-2.0-flash-exp:free"
+  # fallback: "openrouter/free" # Routes to current best free model
+  fallback: "meta/llama-3.3-70b-instruct"
+  temperature: 0.2
+
+# Interface & Bridge Settings
+interfaces:
+  telegram:
+    enabled: true
+    bot_token: "${TELEGRAM_BOT_TOKEN}"
+    allowed_user_ids: [${TELEGRAM_USER_ID}]
+    # Optional: Map a specific Subtopic ID to a specialized persona
+    topic_routing:
+      - topic_id: "12345" # Replace with your actual Topic/Thread ID
+        agent_profile: "researcher"
+
+# Sandbox Tool Permissions
+capabilities:
+  browser:
+    enabled: true
+    headless: false # Set to false so you can see it in noVNC
+  terminal:
+    enabled: true
+    shell: "/bin/bash"
+  filesystem:
+    workspace_path: "/app/workspace"
+
+agent:
+  provider: "openai"  # Tells the agent to use the OpenAI-style communication
+  model: "nvidia/llama-3.1-nemotron-70b-instruct"
+
+policy:
+  tier: restricted
