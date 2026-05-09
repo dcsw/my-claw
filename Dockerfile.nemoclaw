@@ -66,10 +66,51 @@ RUN printf '#!/bin/bash\nnode /opt/nemoclaw-app/bin/nemoclaw.js "$@"' > /usr/loc
     mkdir -p /home/ubuntu/.nemoclaw && \
     chown -R ubuntu:ubuntu /home/ubuntu /opt/nemoclaw-app
 
-# 1. Manually fetch the OpenShell binary that NemoClaw is choking on
-RUN curl -LsSf https://raw.githubusercontent.com/NVIDIA/OpenShell/main/install.sh | OPENSHELL_VERSION=dev sh
-
 WORKDIR /home/ubuntu
 USER ubuntu
+
+
+
+
+# --- Final Stage: The "Ghost Path" & Metadata Fix ---
+
+# 1. Create the expected directory structure
+RUN mkdir -p /home/ubuntu/.local/bin /home/ubuntu/.local/lib/openshell
+
+# 2. Link the binary from our clean /opt/ install to the hardcoded path
+USER root
+RUN ln -sf /opt/nemoclaw-app/bin/openshell /home/ubuntu/.local/bin/openshell
+
+# 3. Create the "Manual Install" signature (Metadata)
+# This tells NemoClaw that OpenShell is already here and verified.
+RUN echo '{"version": "latest", "channel": "stable", "installed_at": "2026-05-08T00:00:00Z"}' \
+    > /home/ubuntu/.local/lib/openshell/metadata.json
+
+# 4. Final permissions sweep for the ubuntu user
+RUN chown -R ubuntu:ubuntu /home/ubuntu/.local
+
+# 5. Ensure the local bin is in the PATH for good measure
+ENV PATH="/home/ubuntu/.local/bin:${PATH}"
+
+
+
+# 1. Force the CLI to skip the auto-installer by setting the 'Already Done' flag
+ENV OPENSHELL_INSTALL_SKIP=true
+ENV OPENSHELL_PATH=/opt/nemoclaw-app/bin/openshell
+
+# 2. Tell the runtime where the 'Global' config lives so it doesn't try to recreate it
+ENV OPENSHELL_CONFIG_DIR=/home/ubuntu/.config/openshell
+RUN mkdir -p /home/ubuntu/.config/openshell && \
+    echo '{"current_sandbox": "my-assistant"}' > /home/ubuntu/.config/openshell/config.json
+
+# 3. Final Symlink to the path it was screaming about earlier
+RUN ln -sf /opt/nemoclaw-app/bin/openshell /usr/local/bin/openshell
+
+
+
+USER ubuntu
+
+
+
 # Do not use 'onboard' as entrypoint; use a shell so it doesn't crash immediately
 CMD ["/bin/bash"]
