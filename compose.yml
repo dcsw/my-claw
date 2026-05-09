@@ -1,32 +1,32 @@
-volumes:
-  workspace:
-
 services:
-  nemoclaw:
-    # Using the Docker Hub hosted version to avoid GHCR permission issues
-    # image: browseruse/browser-use:latest
-    build:
-      context: ./
-      dockerfile: Dockerfile.nemoclaw
-    container_name: nemoclaw_sandbox
-    shm_size: "2gb"
-    ports:
-      - "6080:6080"   # noVNC Web Interface
+  # Paperclip: The management & governance layer
+  paperclip-manager:
+    image: paperclip-ai/core:latest
+    container_name: paperclip_manager
     environment:
-      - OPENROUTER_API_KEY=${OPENROUTER_API_KEY}
-      - TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN}
-      - TELEGRAM_ALLOWED_IDS=${TELEGRAM_USER_ID}
-      - CHROME_PATH=/usr/bin/google-chrome
-      - SCREEN_WIDTH=1280
-      - SCREEN_HEIGHT=720
-      - ANONYMIZED_TELEMETRY=false
-      - DISPLAY=:1
-    tty: true
-    stdin_open: true
-    user: "1000:1000"  # Hardcode the UID/GID of the 'ubuntu' user
+      - AGENT_TARGET=nanoclaw
+      - API_PORT=8080
     volumes:
-      - workspace:/app/workspace
-      - ./config/config.json:/home/ubuntu/.nemoclaw/config.json
-      - /var/run/docker.sock:/var/run/docker.sock
-    restart: unless-stopped
-    # command: tail -f /dev/null
+      - ./paperclip_storage:/app/storage
+    networks:
+      - ai-internal
+    ports:
+      - "8080:8080"
+
+  # NanoClaw: The lightweight execution agent
+  nanoclaw-agent:
+    image: nanoclaw/core:latest
+    container_name: nanoclaw_worker
+    environment:
+      - PAPERCLIP_NODE=http://paperclip-manager:8080
+      - SANDBOX_RUNTIME=docker
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock # For sandboxed code execution
+      - ./nanoclaw_config:/etc/nanoclaw
+    networks:
+      - ai-internal
+    restart: always
+
+networks:
+  ai-internal:
+    driver: bridge
